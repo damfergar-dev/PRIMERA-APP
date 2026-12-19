@@ -1,5 +1,7 @@
 # Personalidad 360
 
+### 👉 [Abrir la app: damfergar-dev.github.io/PRIMERA-APP](https://damfergar-dev.github.io/PRIMERA-APP/)
+
 Aplicación web de autoconocimiento: un cuestionario de 50 preguntas sobre diez dimensiones de la personalidad, con informe visual, plan de desarrollo personal, historial de evolución, comparativas y exportación a PDF y JSON. Incluye **cuentas de usuario** (correo y contraseña o Google) para guardar los resultados en la nube, y un **seguimiento continuo**: check-in diario, reto del día, diario de reflexión, mini-tests por dimensión e hitos.
 
 > **Herramienta orientativa.** Personalidad 360 no es una prueba clínica ni un diagnóstico psicológico. Los resultados reflejan cómo se describe la persona en un momento concreto.
