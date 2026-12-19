@@ -47,28 +47,20 @@ La app se publica gratis en **GitHub Pages** y usa **Firebase** (de Google, plan
 5. **Configuración del proyecto (⚙) → Tus apps → Web (`</>`)**: registra una app (sin Firebase Hosting) y copia los valores de `firebaseConfig`.
 6. **Authentication → Configuración → Dominios autorizados**: añade el dominio donde estará la web, por ejemplo `damfergar-dev.github.io`.
 
-### 2. Publicar en GitHub Pages (una vez)
+### 2. Conectar la app con tu proyecto
+
+Pega los valores de `firebaseConfig` del paso 1.5 en [`.env.production`](.env.production) (este repositorio ya está conectado al proyecto `personalidad-360`). Son identificadores públicos de la app web, no secretos; la protección real la dan las reglas de Firestore.
+
+### 3. Publicar en GitHub Pages (una vez)
 
 1. En GitHub, abre el repositorio → **Settings → Pages** → en **Source** elige **GitHub Actions**.
-2. **Settings → Secrets and variables → Actions → pestaña Variables → New repository variable**, y crea estas seis variables con los valores del paso 1.5:
-
-   | Variable | Valor de `firebaseConfig` |
-   | --- | --- |
-   | `VITE_FIREBASE_API_KEY` | `apiKey` |
-   | `VITE_FIREBASE_AUTH_DOMAIN` | `authDomain` |
-   | `VITE_FIREBASE_PROJECT_ID` | `projectId` |
-   | `VITE_FIREBASE_STORAGE_BUCKET` | `storageBucket` |
-   | `VITE_FIREBASE_MESSAGING_SENDER_ID` | `messagingSenderId` |
-   | `VITE_FIREBASE_APP_ID` | `appId` |
-
-   Son identificadores públicos de la app web (acaban dentro del código que descarga el navegador); la protección real la dan las reglas de Firestore.
-3. **Actions → Publicar la web (GitHub Pages) → Run workflow** (o haz cualquier push). Al terminar, la web estará en `https://damfergar-dev.github.io/PRIMERA-APP/`.
+2. Haz push o lanza **Actions → Publicar la web (GitHub Pages) → Run workflow**. Al terminar, la web estará en `https://damfergar-dev.github.io/PRIMERA-APP/`.
 
 Cada push a la rama principal vuelve a ejecutar las pruebas, compilar y publicar.
 
 ### Desarrollo local con cuentas
 
-- Con tu proyecto real: copia `.env.example` como `.env.local`, rellena los valores y ejecuta `npm run dev`.
+- Con tu proyecto real: `npm run dev` usa `.env.local` si existe; para probar con la configuración de producción, `npm run build && npm run preview`.
 - Sin proyecto real, con los emuladores de Firebase (requiere Java 21+): en una terminal `npm run emulators` y en otra `npm run dev:cloud`.
 
 ## Funcionalidades
