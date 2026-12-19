@@ -85,9 +85,10 @@ export default function MethodologyPage() {
       <Card className="mt-4 p-6 sm:p-8">
         <h2 className="text-lg font-semibold text-ink">Privacidad</h2>
         <p className="mt-2 text-sm leading-relaxed text-ink-2">
-          No hay cuentas ni registro. Tus respuestas, resultados y ajustes se guardan solo en el almacenamiento local de este navegador. La aplicación no
-          envía datos a ningún servidor ni utiliza servicios de analítica. El informe PDF se genera en tu propio dispositivo. Puedes exportar, importar y
-          eliminar tus datos en cualquier momento desde{' '}
+          Puedes usar la app sin registrarte (modo invitado): entonces tus respuestas, resultados y seguimiento se guardan solo en el almacenamiento local
+          de este navegador. Si creas una cuenta, se guardan en Google Firebase, asociados a tu cuenta, y las reglas de seguridad de la base de datos
+          impiden que nadie más pueda leerlos o modificarlos. La aplicación no utiliza servicios de analítica ni publicidad y el informe PDF se genera en tu
+          propio dispositivo. Puedes exportar, importar y eliminar tus datos (o tu cuenta completa) en cualquier momento desde{' '}
           <button onClick={() => navigate('/ajustes')} className="font-medium text-accent hover:underline">
             Ajustes
           </button>

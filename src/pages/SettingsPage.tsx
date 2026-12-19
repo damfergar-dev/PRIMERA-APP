@@ -1,11 +1,12 @@
-import { useRef, useState } from 'react'
-import { Download, Monitor, Moon, RotateCcw, Sun, Trash2, Upload } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { CloudCheck, Download, HardDrive, Monitor, Moon, RotateCcw, Sun, Trash2, Upload, UserRound } from 'lucide-react'
 import { Button, Card, Toggle } from '../components/ui'
 import { useConfirm } from '../components/ConfirmDialog'
 import { useToast } from '../components/Toast'
 import { navigate } from '../lib/router'
 import { useStore } from '../lib/store'
-import { buildExport, downloadFile, parseImport } from '../lib/storage'
+import { buildExport, parseImport } from '../lib/storage'
+import { useDownload } from '../components/useDownload'
 import { fileDate } from '../lib/format'
 import type { ThemePreference } from '../lib/types'
 
@@ -17,6 +18,10 @@ export default function SettingsPage() {
   const [name, setName] = useState(settings.name)
   const [nameError, setNameError] = useState('')
   const fileRef = useRef<HTMLInputElement>(null)
+  const download = useDownload()
+  const cloud = store.mode === 'cloud'
+  const where = cloud ? 'de tu cuenta' : 'de este dispositivo'
+  useEffect(() => setName(settings.name), [settings.name])
 
   const saveName = () => {
     const v = name.trim()
@@ -26,31 +31,32 @@ export default function SettingsPage() {
     }
     setNameError('')
     if (v !== settings.name) {
-      updateSettings({ name: v })
+      store.setUserName(v)
       toast.show(v ? 'Nombre guardado.' : 'Nombre eliminado.')
     }
   }
 
   const exportAll = () => {
-    downloadFile(`personalidad-360-datos-${fileDate(new Date().toISOString())}.json`, JSON.stringify(buildExport(history, settings), null, 2))
-    toast.show('Datos exportados en JSON.')
+    download(`personalidad-360-datos-${fileDate(new Date().toISOString())}.json`, JSON.stringify(buildExport(history, settings, { checkins: store.checkins, journal: store.journal, pulses: store.pulses }), null, 2), 'Datos exportados en JSON.')
   }
 
   const onImport = async (file: File) => {
     try {
       if (file.size > 5_000_000) throw new Error('El archivo es demasiado grande.')
-      const { assessments } = parseImport(await file.text())
-      if (assessments.length === 0) {
-        toast.show('El archivo no contiene evaluaciones.', 'info')
+      const imported = parseImport(await file.text())
+      const { assessments } = imported
+      const extras = imported.checkins.length + imported.journal.length + imported.pulses.length
+      if (assessments.length === 0 && extras === 0) {
+        toast.show('El archivo no contiene datos que importar.', 'info')
         return
       }
       const ok = await confirm({
-        title: 'Importar evaluaciones',
-        message: `Se añadirán ${assessments.length} ${assessments.length === 1 ? 'evaluación' : 'evaluaciones'} a tu historial. Las que ya existan no se duplicarán y no se modificará ninguna evaluación actual.`,
+        title: 'Importar datos',
+        message: `Se añadirán ${assessments.length} ${assessments.length === 1 ? 'evaluación' : 'evaluaciones'}${extras ? ` y ${extras} registros de seguimiento` : ''} ${cloud ? 'a tu cuenta' : 'a tu historial'}. Lo que ya exista no se duplicará ni se modificará.`,
         confirmLabel: 'Importar',
       })
       if (!ok) return
-      const { added, skipped } = store.importAssessments(assessments)
+      const { added, skipped } = store.importData(imported)
       toast.show(`${added} ${added === 1 ? 'evaluación importada' : 'evaluaciones importadas'}${skipped ? ` · ${skipped} ya existían` : ''}.`)
     } catch (e) {
       toast.show(e instanceof Error ? e.message : 'No se ha podido importar el archivo.', 'error')
@@ -62,7 +68,7 @@ export default function SettingsPage() {
   const deleteHistory = async () => {
     const ok = await confirm({
       title: '¿Eliminar todo el historial?',
-      message: `Se eliminarán ${history.length} ${history.length === 1 ? 'evaluación' : 'evaluaciones'} de este dispositivo. Tus ajustes se conservarán. Esta acción no se puede deshacer.`,
+      message: `Se eliminarán ${history.length} ${history.length === 1 ? 'evaluación' : 'evaluaciones'} ${where}. Tus ajustes y tu seguimiento diario se conservarán. Esta acción no se puede deshacer.`,
       confirmLabel: 'Eliminar historial',
       tone: 'danger',
       typeToConfirm: 'ELIMINAR',
@@ -74,16 +80,24 @@ export default function SettingsPage() {
 
   const reset = async () => {
     const ok = await confirm({
-      title: '¿Restablecer la aplicación?',
-      message: 'Se borrarán todas las evaluaciones, el test en curso y tus ajustes (nombre, tema y preferencias). La aplicación volverá a su estado inicial. Esta acción no se puede deshacer.',
+      title: cloud ? '¿Borrar todos los datos de tu cuenta?' : '¿Restablecer la aplicación?',
+      message: cloud
+        ? 'Se borrarán de tu cuenta todas las evaluaciones, el test en curso, los check-ins, el diario, los mini-tests y tus ajustes. Tu cuenta seguirá existiendo. Esta acción no se puede deshacer.'
+        : 'Se borrarán de este dispositivo todas las evaluaciones, el test en curso, el seguimiento diario y tus ajustes. La aplicación volverá a su estado inicial. Esta acción no se puede deshacer.',
       confirmLabel: 'Restablecer todo',
       tone: 'danger',
       typeToConfirm: 'RESTABLECER',
     })
     if (!ok) return
-    store.resetApp()
-    setName('')
-    toast.show('La aplicación se ha restablecido.')
+    try {
+      await store.resetApp()
+      setName('')
+      toast.show(cloud ? 'Se han borrado los datos de tu cuenta.' : 'La aplicación se ha restablecido.')
+    } catch (e) {
+      console.error(e)
+      toast.show('No se han podido borrar los datos. Comprueba tu conexión.', 'error')
+      return
+    }
     navigate('/', { force: true })
   }
 
@@ -103,7 +117,28 @@ export default function SettingsPage() {
         </p>
       )}
 
-      <Card className="mt-8 p-6">
+      {store.cloudEnabled && (
+        <Card className="mt-8 flex flex-wrap items-center justify-between gap-4 p-6">
+          <div className="flex items-center gap-3">
+            <span className="flex size-10 items-center justify-center rounded-xl bg-accent-soft text-accent">
+              {store.user ? <CloudCheck className="size-5" aria-hidden /> : <UserRound className="size-5" aria-hidden />}
+            </span>
+            <div>
+              <h2 className="text-base font-semibold text-ink">{store.user ? 'Tu cuenta' : 'Sin cuenta (modo invitado)'}</h2>
+              <p className="text-[13px] text-ink-3">
+                {store.user
+                  ? `${store.user.email ?? 'Cuenta de Google'} · tus datos se sincronizan entre dispositivos`
+                  : 'Crea una cuenta para guardar tus resultados y usarlos en cualquier dispositivo.'}
+              </p>
+            </div>
+          </div>
+          <Button variant={store.user ? 'secondary' : 'primary'} onClick={() => navigate('/cuenta')}>
+            {store.user ? 'Gestionar cuenta' : 'Crear cuenta o entrar'}
+          </Button>
+        </Card>
+      )}
+
+      <Card className={`${store.cloudEnabled ? 'mt-4' : 'mt-8'} p-6`}>
         <h2 className="text-base font-semibold text-ink">Perfil</h2>
         <p className="mt-0.5 text-[13px] text-ink-3">Tu nombre aparece en la pantalla de inicio, en los informes y en el PDF. Es opcional.</p>
         <form
@@ -196,16 +231,19 @@ export default function SettingsPage() {
       </Card>
 
       <Card className="mt-4 p-6">
-        <h2 className="text-base font-semibold text-ink">Tus datos</h2>
+        <h2 className="flex items-center gap-2 text-base font-semibold text-ink">
+          {cloud ? <CloudCheck className="size-4 text-accent" aria-hidden /> : <HardDrive className="size-4 text-accent" aria-hidden />} Tus datos
+        </h2>
         <p className="mt-0.5 text-[13px] leading-relaxed text-ink-3">
-          Todo se guarda únicamente en este navegador (almacenamiento local). Nada se envía a ningún servidor. Si borras los datos del navegador, se
-          perderán: exporta una copia de seguridad de vez en cuando.
+          {cloud
+            ? 'Tus evaluaciones y tu seguimiento se guardan en tu cuenta (Google Firebase) y solo tú puedes acceder a ellos. También quedan en caché en este navegador para que la app funcione sin conexión.'
+            : 'En modo invitado todo se guarda únicamente en este navegador. Si borras los datos del navegador, se perderán: crea una cuenta o exporta una copia de seguridad de vez en cuando.'}
         </p>
         <div className="mt-5 grid gap-3 sm:grid-cols-2">
           <div className="rounded-xl border border-line p-4">
             <p className="text-sm font-medium text-ink">Exportar datos</p>
             <p className="mt-0.5 text-xs text-ink-3">
-              {history.length} {history.length === 1 ? 'evaluación' : 'evaluaciones'} y ajustes en un archivo JSON.
+              {history.length} {history.length === 1 ? 'evaluación' : 'evaluaciones'}, seguimiento y ajustes en un archivo JSON.
             </p>
             <Button variant="secondary" size="sm" className="mt-3" onClick={exportAll} icon={<Download className="size-3.5" />}>
               Exportar JSON
@@ -235,7 +273,7 @@ export default function SettingsPage() {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <p className="text-sm font-medium text-ink">Eliminar todo el historial</p>
-              <p className="text-xs text-ink-3">Borra todas las evaluaciones. Conserva tus ajustes.</p>
+              <p className="text-xs text-ink-3">Borra todas las evaluaciones {where}. Conserva tus ajustes.</p>
             </div>
             <Button variant="secondary" size="sm" onClick={deleteHistory} disabled={history.length === 0} icon={<Trash2 className="size-3.5" />}>
               Eliminar historial
@@ -243,8 +281,8 @@ export default function SettingsPage() {
           </div>
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
             <div>
-              <p className="text-sm font-medium text-ink">Restablecer la aplicación</p>
-              <p className="text-xs text-ink-3">Borra evaluaciones, test en curso y ajustes.</p>
+              <p className="text-sm font-medium text-ink">{cloud ? 'Borrar todos los datos de la cuenta' : 'Restablecer la aplicación'}</p>
+              <p className="text-xs text-ink-3">Borra evaluaciones, test en curso, seguimiento y ajustes{cloud ? '. La cuenta se mantiene' : ''}.</p>
             </div>
             <Button variant="danger" size="sm" onClick={reset} icon={<RotateCcw className="size-3.5" />}>
               Restablecer

@@ -4,14 +4,15 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="Personalidad 360: herramienta orientativa de autoconocimiento. Tus datos se guardan solo en este dispositivo." />
+    <meta name="description" content="Personalidad 360: herramienta orientativa de autoconocimiento. Descubre tus fortalezas, sigue un plan personal y observa tu evolución." />
     <meta name="theme-color" content="#0b0e14" />
     <title>Personalidad 360</title>
+    <meta name="claude:search" content="Aplicación de autoconocimiento con un cuestionario de 50 preguntas sobre diez dimensiones de la personalidad, como disciplina, resiliencia o creatividad. Al terminar muestra un informe con gráfico radar, fortalezas, áreas de mejora y un plan de cuatro semanas, guarda un historial para comparar evaluaciones y exporta el informe en PDF. Similar a un test de personalidad o de desarrollo personal, con diseño limpio en modo claro y oscuro." />
     <script>
       (function () {
         try {
           var s = JSON.parse(localStorage.getItem('p360:settings') || '{}');
-          var t = s.theme || 'system';
+          var t = localStorage.getItem('p360:theme') || s.theme || 'system';
           var dark = t === 'dark' || (t === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
           if (dark) document.documentElement.classList.add('dark');
         } catch (e) {}

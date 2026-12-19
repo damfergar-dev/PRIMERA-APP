@@ -23,7 +23,7 @@ import { DIMENSIONS } from '../data/dimensions'
 import { DIMENSION_ORDER } from '../data/questions'
 import { levelFor } from '../lib/scoring'
 import { formatShortDate, signed } from '../lib/format'
-import type { Assessment, DimensionId, Scores } from '../lib/types'
+import type { Assessment, CheckIn, DimensionId, Pulse, Scores } from '../lib/types'
 
 export const SHORT_NAMES: Record<DimensionId, string> = {
   disciplina: 'Disciplina',
@@ -368,32 +368,102 @@ export function EvolutionGrid({ history }: { history: Assessment[] }) {
   )
 }
 
-/** Evolución detallada de una dimensión seleccionada. */
-export function EvolutionDetail({ history, dimension }: { history: Assessment[]; dimension: DimensionId }) {
-  const data = history.map((h) => ({ date: formatShortDate(h.completedAt), score: h.scores[dimension] }))
+/** Evolución detallada de una dimensión: tests completos (línea) y mini-tests de seguimiento (puntos). */
+export function EvolutionDetail({ history, pulses = [], dimension }: { history: Assessment[]; pulses?: Pulse[]; dimension: DimensionId }) {
+  const points = [
+    ...history.map((h) => ({ t: h.completedAt, full: h.scores[dimension] as number | null, pulse: null as number | null })),
+    ...pulses.filter((p) => p.dimension === dimension).map((p) => ({ t: p.completedAt, full: null as number | null, pulse: p.score as number | null })),
+  ].sort((a, b) => a.t.localeCompare(b.t))
+  const data = points.map((p) => ({ ...p, date: formatShortDate(p.t) }))
+  const hasPulses = data.some((d) => d.pulse !== null)
   return (
-    <div style={{ height: 260 }} className="w-full">
-      <ResponsiveContainer width="100%" height="100%">
-        <LineChart data={data} margin={{ top: 16, right: 24, bottom: 4, left: -16 }}>
-          <CartesianGrid vertical={false} stroke="var(--grid)" />
-          <XAxis dataKey="date" tick={axisTick} axisLine={false} tickLine={false} padding={{ left: 16, right: 16 }} />
-          <YAxis domain={[0, 100]} ticks={[0, 20, 40, 60, 80, 100]} tick={axisTick} axisLine={false} tickLine={false} />
-          <Tooltip
-            cursor={{ stroke: 'var(--line-strong)' }}
-            content={({ active, payload }) =>
-              active && payload?.length ? (
-                <TooltipBox
-                  title={String(payload[0].payload.date)}
-                  rows={[{ color: 'var(--s1)', label: DIMENSIONS[dimension].name, value: `${payload[0].value} · ${levelFor(Number(payload[0].value)).label}` }]}
-                />
-              ) : null
-            }
-          />
-          <Line type="monotone" dataKey="score" stroke="var(--s1)" strokeWidth={2} dot={{ r: 4, fill: 'var(--s1)', stroke: 'var(--surface)', strokeWidth: 2 }} activeDot={{ r: 6 }}>
-            <LabelList dataKey="score" position="top" fill="var(--ink)" fontSize={11} fontWeight={600} />
-          </Line>
-        </LineChart>
-      </ResponsiveContainer>
+    <div>
+      <div style={{ height: 260 }} className="w-full">
+        <ResponsiveContainer width="100%" height="100%">
+          <LineChart data={data} margin={{ top: 16, right: 24, bottom: 4, left: -16 }}>
+            <CartesianGrid vertical={false} stroke="var(--grid)" />
+            <XAxis dataKey="date" tick={axisTick} axisLine={false} tickLine={false} padding={{ left: 16, right: 16 }} />
+            <YAxis domain={[0, 100]} ticks={[0, 20, 40, 60, 80, 100]} tick={axisTick} axisLine={false} tickLine={false} />
+            <Tooltip
+              cursor={{ stroke: 'var(--line-strong)' }}
+              content={({ active, payload }) =>
+                active && payload?.length ? (
+                  <TooltipBox
+                    title={String(payload[0].payload.date)}
+                    rows={payload
+                      .filter((p) => p.value !== null && p.value !== undefined)
+                      .map((p) => ({ color: String(p.color), label: String(p.name), value: `${p.value} · ${levelFor(Number(p.value)).label}` }))}
+                  />
+                ) : null
+              }
+            />
+            <Line name="Test completo" type="monotone" dataKey="full" connectNulls stroke="var(--s1)" strokeWidth={2} dot={{ r: 4, fill: 'var(--s1)', stroke: 'var(--surface)', strokeWidth: 2 }} activeDot={{ r: 6 }}>
+              <LabelList dataKey="full" position="top" fill="var(--ink)" fontSize={11} fontWeight={600} />
+            </Line>
+            {hasPulses && (
+              <Line name="Mini-test" type="monotone" dataKey="pulse" stroke="transparent" dot={{ r: 5, fill: 'var(--s2)', stroke: 'var(--surface)', strokeWidth: 2 }} activeDot={{ r: 6, fill: 'var(--s2)' }} isAnimationActive={false} />
+            )}
+          </LineChart>
+        </ResponsiveContainer>
+      </div>
+      {hasPulses && (
+        <Legend
+          items={[
+            { color: 'var(--s1)', label: 'Test completo' },
+            { color: 'var(--s2)', label: 'Mini-test de seguimiento' },
+          ]}
+        />
+      )}
+    </div>
+  )
+}
+
+/** Estado de ánimo y energía (escala 1–5) de los últimos días con check-in. */
+export function MoodEnergyChart({ checkins, days = 30, height = 220 }: { checkins: CheckIn[]; days?: number; height?: number }) {
+  const today = new Date()
+  const rows: Array<{ date: string; label: string; mood: number | null; energy: number | null }> = []
+  const map = new Map(checkins.map((c) => [c.date, c]))
+  for (let i = days - 1; i >= 0; i--) {
+    const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() - i)
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+    const c = map.get(key)
+    rows.push({ date: key, label: d.toLocaleDateString('es-ES', { day: 'numeric', month: 'short' }), mood: c?.mood ?? null, energy: c?.energy ?? null })
+  }
+  const labels = ['', 'Muy bajo', 'Bajo', 'Normal', 'Bueno', 'Muy bueno']
+  return (
+    <div>
+      <div style={{ height }} className="w-full">
+        <ResponsiveContainer width="100%" height="100%">
+          <LineChart data={rows} margin={{ top: 10, right: 12, bottom: 0, left: -28 }}>
+            <CartesianGrid vertical={false} stroke="var(--grid)" />
+            <XAxis dataKey="label" tick={{ fill: 'var(--ink-3)', fontSize: 10 }} axisLine={false} tickLine={false} interval="preserveStartEnd" minTickGap={24} />
+            <YAxis domain={[1, 5]} ticks={[1, 2, 3, 4, 5]} tick={{ fill: 'var(--ink-3)', fontSize: 10 }} axisLine={false} tickLine={false} />
+            <Tooltip
+              cursor={{ stroke: 'var(--line-strong)' }}
+              content={({ active, payload }) =>
+                active && payload?.length ? (
+                  <TooltipBox
+                    title={String(payload[0].payload.label)}
+                    rows={
+                      payload.filter((p) => p.value != null).length
+                        ? payload.filter((p) => p.value != null).map((p) => ({ color: String(p.color), label: String(p.name), value: labels[Number(p.value)] }))
+                        : [{ label: 'Sin registro', value: '—' }]
+                    }
+                  />
+                ) : null
+              }
+            />
+            <Line name="Ánimo" type="monotone" dataKey="mood" connectNulls stroke="var(--s1)" strokeWidth={2} dot={{ r: 3, fill: 'var(--s1)', stroke: 'var(--surface)', strokeWidth: 1.5 }} isAnimationActive={false} />
+            <Line name="Energía" type="monotone" dataKey="energy" connectNulls stroke="var(--s2)" strokeWidth={2} dot={{ r: 3, fill: 'var(--s2)', stroke: 'var(--surface)', strokeWidth: 1.5 }} isAnimationActive={false} />
+          </LineChart>
+        </ResponsiveContainer>
+      </div>
+      <Legend
+        items={[
+          { color: 'var(--s1)', label: 'Estado de ánimo' },
+          { color: 'var(--s2)', label: 'Energía' },
+        ]}
+      />
     </div>
   )
 }

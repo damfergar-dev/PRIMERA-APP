@@ -8,16 +8,18 @@ import { useConfirm } from '../components/ConfirmDialog'
 import { useToast } from '../components/Toast'
 import { navigate } from '../lib/router'
 import { useStore } from '../lib/store'
-import { buildExport, downloadFile } from '../lib/storage'
+import { buildExport } from '../lib/storage'
+import { useDownload } from '../components/useDownload'
 import { fileDate, formatDate, formatDateTime, formatShortDate, signed } from '../lib/format'
 import type { DimensionId } from '../lib/types'
 
 export default function HistoryPage() {
-  const { history, deleteAssessment, clearHistory, settings, draft } = useStore()
+  const { history, deleteAssessment, clearHistory, settings, draft, pulses, checkins, journal } = useStore()
   const confirm = useConfirm()
   const toast = useToast()
   const [selected, setSelected] = useState<string[]>([])
   const [dim, setDim] = useState<DimensionId>('disciplina')
+  const download = useDownload()
   const desc = useMemo(() => [...history].reverse(), [history])
 
   if (history.length === 0)
@@ -79,8 +81,7 @@ export default function HistoryPage() {
   }
 
   const exportAll = () => {
-    downloadFile(`personalidad-360-historial-${fileDate(new Date().toISOString())}.json`, JSON.stringify(buildExport(history, settings), null, 2))
-    toast.show('Historial exportado en JSON.')
+    download(`personalidad-360-historial-${fileDate(new Date().toISOString())}.json`, JSON.stringify(buildExport(history, settings, { checkins, journal, pulses }), null, 2), 'Historial exportado en JSON.')
   }
 
   const first = history[0]
@@ -143,7 +144,7 @@ export default function HistoryPage() {
               </label>
             </div>
             <div className="mt-4">
-              <EvolutionDetail history={history} dimension={dim} />
+              <EvolutionDetail history={history} pulses={pulses} dimension={dim} />
             </div>
             <DataTable
               caption="Puntuaciones por evaluación"
@@ -215,10 +216,7 @@ export default function HistoryPage() {
                     <Button
                       size="sm"
                       variant="ghost"
-                      onClick={() => {
-                        downloadFile(`personalidad-360-${fileDate(a.completedAt)}.json`, JSON.stringify(buildExport([a]), null, 2))
-                        toast.show('Evaluación exportada en JSON.')
-                      }}
+                      onClick={() => download(`personalidad-360-${fileDate(a.completedAt)}.json`, JSON.stringify(buildExport([a]), null, 2), 'Evaluación exportada en JSON.')}
                       aria-label="Exportar en JSON"
                       title="Exportar en JSON"
                     >

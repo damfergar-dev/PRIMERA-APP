@@ -1,14 +1,18 @@
 /**
- * Persistencia local (localStorage). Ningún dato sale del dispositivo.
+ * Persistencia local (localStorage) y utilidades de validación.
+ * Se usa en modo invitado (sin cuenta). Con cuenta, los datos se guardan en la nube (ver cloud/).
  */
 import { QUESTIONS, QUESTIONNAIRE_VERSION, DIMENSION_ORDER } from '../data/questions'
 import { buildProfile, computeScores, isLikert } from './scoring'
-import type { Answers, Assessment, Draft, Settings } from './types'
+import type { Answers, Assessment, CheckIn, Draft, JournalEntry, Pulse, Settings } from './types'
 
 const KEYS = {
   settings: 'p360:settings',
   history: 'p360:history',
   draft: 'p360:draft',
+  checkins: 'p360:checkins',
+  journal: 'p360:journal',
+  pulses: 'p360:pulses',
 } as const
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -141,6 +145,71 @@ export function normalizeAssessment(a: Assessment): Assessment {
   }
 }
 
+// ---------- Seguimiento: check-ins, diario y mini-tests ----------
+const isDate = (s: unknown): s is string => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s)
+const isDim = (s: unknown) => typeof s === 'string' && (DIMENSION_ORDER as string[]).includes(s)
+const likertOrNull = (v: unknown) => (isLikert(v) ? v : null)
+
+export function normalizeCheckin(c: unknown): CheckIn | null {
+  if (!c || typeof c !== 'object') return null
+  const x = c as CheckIn
+  if (!isDate(x.date)) return null
+  return {
+    date: x.date,
+    mood: likertOrNull(x.mood),
+    energy: likertOrNull(x.energy),
+    focus: isDim(x.focus) ? x.focus : null,
+    challengeDone: x.challengeDone === true,
+    note: typeof x.note === 'string' ? x.note.slice(0, 1000) : '',
+    updatedAt: typeof x.updatedAt === 'string' ? x.updatedAt : new Date().toISOString(),
+  }
+}
+
+export function normalizeJournal(j: unknown): JournalEntry | null {
+  if (!j || typeof j !== 'object') return null
+  const x = j as JournalEntry
+  if (typeof x.id !== 'string' || !isDim(x.dimension) || typeof x.text !== 'string' || isNaN(Date.parse(x.createdAt))) return null
+  return {
+    id: x.id,
+    createdAt: x.createdAt,
+    updatedAt: typeof x.updatedAt === 'string' ? x.updatedAt : x.createdAt,
+    dimension: x.dimension,
+    prompt: typeof x.prompt === 'string' ? x.prompt : '',
+    text: x.text.slice(0, 5000),
+  }
+}
+
+export function normalizePulse(p: unknown): Pulse | null {
+  if (!p || typeof p !== 'object') return null
+  const x = p as Pulse
+  if (typeof x.id !== 'string' || !isDim(x.dimension) || isNaN(Date.parse(x.completedAt))) return null
+  if (typeof x.score !== 'number' || x.score < 0 || x.score > 100) return null
+  return { id: x.id, dimension: x.dimension, completedAt: x.completedAt, answers: x.answers ?? {}, score: x.score }
+}
+
+const byDate = (a: CheckIn, b: CheckIn) => a.date.localeCompare(b.date)
+const byCreated = (a: JournalEntry, b: JournalEntry) => b.createdAt.localeCompare(a.createdAt)
+const byCompleted = (a: Pulse, b: Pulse) => a.completedAt.localeCompare(b.completedAt)
+export const sortCheckins = (l: CheckIn[]) => [...l].sort(byDate)
+export const sortJournal = (l: JournalEntry[]) => [...l].sort(byCreated)
+export const sortPulses = (l: Pulse[]) => [...l].sort(byCompleted)
+
+function readList<T>(key: string, norm: (x: unknown) => T | null): T[] {
+  const l = read<unknown[]>(key)
+  return Array.isArray(l) ? l.map(norm).filter((x): x is T => x !== null) : []
+}
+export const loadCheckins = () => sortCheckins(readList(KEYS.checkins, normalizeCheckin))
+export const saveCheckins = (l: CheckIn[]) => write(KEYS.checkins, l)
+export const loadJournal = () => sortJournal(readList(KEYS.journal, normalizeJournal))
+export const saveJournal = (l: JournalEntry[]) => write(KEYS.journal, l)
+export const loadPulses = () => sortPulses(readList(KEYS.pulses, normalizePulse))
+export const savePulses = (l: Pulse[]) => write(KEYS.pulses, l)
+
+/** ¿Hay datos de invitado en este dispositivo? (para ofrecer pasarlos a la cuenta). */
+export function hasLocalData() {
+  return loadHistory().length + loadCheckins().length + loadJournal().length + loadPulses().length > 0
+}
+
 // ---------- Export / import ----------
 export interface ExportBundle {
   app: 'personalidad-360'
@@ -148,13 +217,28 @@ export interface ExportBundle {
   exportedAt: string
   settings?: Settings
   assessments: Assessment[]
+  checkins?: CheckIn[]
+  journal?: JournalEntry[]
+  pulses?: Pulse[]
 }
 
-export function buildExport(assessments: Assessment[], settings?: Settings): ExportBundle {
-  return { app: 'personalidad-360', exportVersion: 1, exportedAt: new Date().toISOString(), settings, assessments }
+export function buildExport(
+  assessments: Assessment[],
+  settings?: Settings,
+  extra?: { checkins?: CheckIn[]; journal?: JournalEntry[]; pulses?: Pulse[] },
+): ExportBundle {
+  return { app: 'personalidad-360', exportVersion: 1, exportedAt: new Date().toISOString(), settings, assessments, ...extra }
 }
 
-export function parseImport(text: string): { assessments: Assessment[]; settings?: Partial<Settings> } {
+export interface ImportResult {
+  assessments: Assessment[]
+  settings?: Partial<Settings>
+  checkins: CheckIn[]
+  journal: JournalEntry[]
+  pulses: Pulse[]
+}
+
+export function parseImport(text: string): ImportResult {
   let data: unknown
   try {
     data = JSON.parse(text)
@@ -166,11 +250,48 @@ export function parseImport(text: string): { assessments: Assessment[]; settings
     throw new Error('El archivo no parece una exportación de Personalidad 360.')
   const valid = bundle.assessments.filter(isValidAssessment).map(normalizeAssessment)
   if (valid.length === 0 && bundle.assessments.length > 0) throw new Error('El archivo no contiene evaluaciones válidas.')
-  return { assessments: valid, settings: bundle.settings }
+  const list = <T,>(l: unknown, n: (x: unknown) => T | null) => (Array.isArray(l) ? l.map(n).filter((x): x is T => x !== null) : [])
+  return {
+    assessments: valid,
+    settings: bundle.settings,
+    checkins: list(bundle.checkins, normalizeCheckin),
+    journal: list(bundle.journal, normalizeJournal),
+    pulses: list(bundle.pulses, normalizePulse),
+  }
 }
 
-export function downloadFile(filename: string, content: string | Blob, mime = 'application/json') {
+interface HostDownloads {
+  save(req: { filename: string; data: Blob | string }): Promise<{ status: string }>
+}
+type HostWindow = Window & { claude?: { use?: (name: string) => Promise<unknown> } }
+
+/** Resultado de una descarga: guardada, rechazada por la persona o imposible en esta vista. */
+export type DownloadResult = 'saved' | 'declined'
+
+export class DownloadError extends Error {}
+
+/**
+ * Descarga un archivo generado en el navegador. Si la app se abre dentro de
+ * claude.ai, usa el servicio de descargas de la plataforma (que pide
+ * confirmación); en cualquier otro sitio, usa un enlace de descarga normal.
+ */
+export async function downloadFile(filename: string, content: string | Blob, mime = 'application/json'): Promise<DownloadResult> {
   const blob = typeof content === 'string' ? new Blob([content], { type: mime }) : content
+  const host = (window as HostWindow).claude
+  if (typeof host?.use === 'function') {
+    const dl = (await host.use('downloads')) as HostDownloads | null
+    if (!dl) throw new DownloadError('Las descargas no están disponibles en esta vista. Abre la app en el navegador de un ordenador.')
+    try {
+      await dl.save({ filename, data: blob })
+      return 'saved'
+    } catch (e) {
+      const code = (e as { code?: string })?.code
+      if (code === 'declined') return 'declined'
+      if (code === 'rate_limited') throw new DownloadError('Ya hay una descarga pendiente de confirmar. Inténtalo de nuevo en unos segundos.')
+      if (code === 'host_unavailable') throw new DownloadError('Esta app de Claude no puede guardar archivos. Ábrela en un navegador para descargar.')
+      throw new DownloadError('No se ha podido descargar el archivo.')
+    }
+  }
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
@@ -179,8 +300,14 @@ export function downloadFile(filename: string, content: string | Blob, mime = 'a
   a.click()
   a.remove()
   setTimeout(() => URL.revokeObjectURL(url), 1000)
+  return 'saved'
 }
 
 export function resetAll() {
   for (const k of Object.values(KEYS)) localStorage.removeItem(k)
+}
+
+/** Borra los datos de invitado de este dispositivo (no los ajustes). */
+export function clearLocalData() {
+  for (const k of [KEYS.history, KEYS.draft, KEYS.checkins, KEYS.journal, KEYS.pulses]) localStorage.removeItem(k)
 }

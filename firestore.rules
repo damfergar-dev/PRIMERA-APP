@@ -1,0 +1,21 @@
+rules_version = '2';
+
+// Cada persona solo puede leer y escribir sus propios datos (users/{uid} y todo lo que cuelga de él).
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{uid} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+
+      match /{document=**} {
+        allow read, delete: if request.auth != null && request.auth.uid == uid;
+        // Límite de tamaño razonable por documento (evita abusos).
+        allow create, update: if request.auth != null && request.auth.uid == uid
+          && request.resource.data.size() < 60;
+      }
+    }
+    // Todo lo demás está cerrado.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

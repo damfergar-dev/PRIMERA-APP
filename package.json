@@ -9,10 +9,13 @@
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "typecheck": "tsc -b",
-    "test": "vitest run"
+    "test": "vitest run",
+    "emulators": "npx -y firebase-tools@latest emulators:start --only auth,firestore --project demo-p360",
+    "dev:cloud": "VITE_USE_EMULATORS=true VITE_FIREBASE_API_KEY=demo-key VITE_FIREBASE_PROJECT_ID=demo-p360 VITE_FIREBASE_AUTH_DOMAIN=localhost vite"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.2",
+    "firebase": "^13.5.1",
     "jspdf": "^4.2.1",
     "lucide-react": "^1.94.0",
     "react": "^19.3.1",

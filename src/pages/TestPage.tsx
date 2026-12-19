@@ -152,7 +152,7 @@ export default function TestPage() {
     setFinishing(true)
     try {
       const assessment = createAssessment(draftRef.current)
-      if (!store.addAssessment(assessment)) {
+      if (!(await store.addAssessment(assessment))) {
         setFinishing(false)
         return
       }

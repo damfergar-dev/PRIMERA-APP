@@ -70,3 +70,55 @@ export interface Settings {
   /** Muestra las puntuaciones numéricas además de los niveles descriptivos. */
   showNumericScores: boolean
 }
+
+/** Registro diario breve (check-in). Una entrada por día local (YYYY-MM-DD). */
+export interface CheckIn {
+  date: string
+  /** Estado de ánimo 1–5 (null si solo se marcó el reto). */
+  mood: LikertValue | null
+  /** Energía 1–5. */
+  energy: LikertValue | null
+  /** Dimensión en la que se ha trabajado hoy. */
+  focus: DimensionId | null
+  /** Si se completó el reto del día. */
+  challengeDone: boolean
+  note: string
+  updatedAt: string
+}
+
+/** Entrada del diario de reflexión. */
+export interface JournalEntry {
+  id: string
+  createdAt: string
+  updatedAt: string
+  dimension: DimensionId
+  prompt: string
+  text: string
+}
+
+/** Mini-test de seguimiento de una sola dimensión (sus 5 preguntas). */
+export interface Pulse {
+  id: string
+  dimension: DimensionId
+  completedAt: string
+  answers: Answers
+  score: number
+}
+
+export interface AppData {
+  settings: Settings
+  history: Assessment[]
+  draft: Draft | null
+  checkins: CheckIn[]
+  journal: JournalEntry[]
+  pulses: Pulse[]
+}
+
+export interface AuthUser {
+  uid: string
+  email: string | null
+  displayName: string | null
+  providers: string[]
+  emailVerified: boolean
+  createdAt: string | null
+}

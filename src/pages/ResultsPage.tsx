@@ -26,7 +26,8 @@ import { navigate } from '../lib/router'
 import { useStore } from '../lib/store'
 import { buildProfile, levelFor } from '../lib/scoring'
 import { buildPlan, growthIntro, strengthsIntro } from '../lib/plan'
-import { buildExport, downloadFile } from '../lib/storage'
+import { buildExport } from '../lib/storage'
+import { useDownload } from '../components/useDownload'
 import { fileDate, formatDate, formatDateTime } from '../lib/format'
 import type { Assessment } from '../lib/types'
 
@@ -75,25 +76,22 @@ function Report({ assessment }: { assessment: Assessment }) {
   const previous = idx > 0 ? history[idx - 1] : null
   const numeric = settings.showNumericScores
 
-  const exportJson = () => {
-    const bundle = buildExport([assessment])
-    downloadFile(`personalidad-360-${fileDate(assessment.completedAt)}.json`, JSON.stringify(bundle, null, 2))
-    toast.show('Resultados exportados en JSON.')
-  }
+  const download = useDownload()
+
+  const exportJson = () =>
+    download(`personalidad-360-${fileDate(assessment.completedAt)}.json`, JSON.stringify(buildExport([assessment]), null, 2), 'Resultados exportados en JSON.')
 
   const exportPdf = async () => {
     setPdfLoading(true)
-    try {
-      const { generatePdf } = await import('../lib/pdf')
-      const blob = await generatePdf(assessment, settings.name)
-      downloadFile(`informe-personalidad-360-${fileDate(assessment.completedAt)}.pdf`, blob)
-      toast.show('Informe PDF generado.')
-    } catch (e) {
-      console.error(e)
-      toast.show('No se ha podido generar el PDF. Inténtalo de nuevo.', 'error')
-    } finally {
-      setPdfLoading(false)
-    }
+    await download(
+      `informe-personalidad-360-${fileDate(assessment.completedAt)}.pdf`,
+      async () => {
+        const { generatePdf } = await import('../lib/pdf')
+        return generatePdf(assessment, settings.name)
+      },
+      'Informe PDF descargado.',
+    )
+    setPdfLoading(false)
   }
 
   const remove = async () => {
@@ -153,7 +151,7 @@ function Report({ assessment }: { assessment: Assessment }) {
       <nav aria-label="Secciones del informe" className="no-print sticky top-14 z-30 -mx-4 mt-8 border-b border-line bg-canvas/85 px-4 backdrop-blur-xl sm:-mx-6 sm:px-6">
         <div className="flex gap-1 overflow-x-auto py-2 [scrollbar-width:none]">
           {SECTIONS.map(([id, label]) => (
-            <a key={id} href={`#/resultados/${assessment.id}`} onClick={(e) => { e.preventDefault(); document.getElementById(id)?.scrollIntoView({ behavior: settings.reduceMotion ? 'auto' : 'smooth', block: 'start' }) }} className="shrink-0 rounded-lg px-3 py-1.5 text-[13px] font-medium text-ink-2 hover:bg-surface hover:text-ink">
+            <a key={id} href={`#${id}`} onClick={(e) => { e.preventDefault(); document.getElementById(id)?.scrollIntoView({ behavior: settings.reduceMotion ? 'auto' : 'smooth', block: 'start' }) }} className="shrink-0 rounded-lg px-3 py-1.5 text-[13px] font-medium text-ink-2 hover:bg-surface hover:text-ink">
               {label}
             </a>
           ))}

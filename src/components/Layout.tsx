@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { ClipboardList, History, House, Monitor, Moon, Settings, Sun } from 'lucide-react'
+import { Activity, ClipboardList, History, House, LogIn, Monitor, Moon, Settings, Sun } from 'lucide-react'
 import { navigate, useRoute } from '../lib/router'
 import { useStore } from '../lib/store'
 import type { ThemePreference } from '../lib/types'
@@ -7,8 +7,9 @@ import type { ThemePreference } from '../lib/types'
 const NAV = [
   { to: '/', label: 'Inicio', icon: House, match: (p: string) => p === '/' },
   { to: '/test', label: 'Test', icon: ClipboardList, match: (p: string) => p.startsWith('/test') },
+  { to: '/progreso', label: 'Progreso', icon: Activity, match: (p: string) => ['/progreso', '/checkin', '/diario', '/seguimiento'].some((x) => p.startsWith(x)) },
   { to: '/historial', label: 'Historial', icon: History, match: (p: string) => p.startsWith('/historial') || p.startsWith('/comparar') || p.startsWith('/resultados') },
-  { to: '/ajustes', label: 'Ajustes', icon: Settings, match: (p: string) => p.startsWith('/ajustes') || p.startsWith('/metodologia') },
+  { to: '/ajustes', label: 'Ajustes', icon: Settings, match: (p: string) => p.startsWith('/ajustes') || p.startsWith('/metodologia') || p.startsWith('/cuenta') },
 ]
 
 export function Logo({ className = '' }: { className?: string }) {
@@ -24,6 +25,31 @@ export function Logo({ className = '' }: { className?: string }) {
         Personalidad <span className="text-accent">360</span>
       </span>
     </span>
+  )
+}
+
+function AccountButton() {
+  const { cloudEnabled, user, authReady, settings } = useStore()
+  if (!cloudEnabled || !authReady) return null
+  if (!user)
+    return (
+      <button
+        onClick={() => navigate('/cuenta')}
+        className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-accent px-3 text-sm font-medium text-accent-ink transition-colors hover:bg-accent-hover"
+      >
+        <LogIn className="size-4" aria-hidden /> <span className="hidden sm:inline">Entrar</span>
+      </button>
+    )
+  const initial = (settings.name || user.displayName || user.email || '?').trim().slice(0, 1).toUpperCase()
+  return (
+    <button
+      onClick={() => navigate('/cuenta')}
+      className="inline-flex size-9 items-center justify-center rounded-full bg-accent text-sm font-semibold text-accent-ink ring-2 ring-accent/20 transition-transform hover:scale-105"
+      aria-label={`Tu cuenta (${user.email ?? 'Google'})`}
+      title={user.email ?? undefined}
+    >
+      {initial}
+    </button>
   )
 }
 
@@ -47,6 +73,7 @@ function ThemeSwitch() {
 
 export function Layout({ children }: { children: ReactNode }) {
   const { path } = useRoute()
+  const store = useStore()
   const inTest = path.startsWith('/test')
   return (
     <div className="min-h-dvh">
@@ -76,9 +103,11 @@ export function Layout({ children }: { children: ReactNode }) {
             })}
             <span className="mx-1 h-5 w-px bg-line" aria-hidden />
             <ThemeSwitch />
+            <AccountButton />
           </nav>
-          <div className="sm:hidden">
+          <div className="flex items-center gap-1 sm:hidden">
             <ThemeSwitch />
+            <AccountButton />
           </div>
         </div>
       </header>
@@ -89,10 +118,15 @@ export function Layout({ children }: { children: ReactNode }) {
 
       {!inTest && (
         <footer className="no-print mx-auto hidden max-w-6xl border-t border-line px-6 py-8 text-xs text-ink-3 sm:flex sm:items-center sm:justify-between">
-          <span>Personalidad 360 · Tus datos se guardan solo en este dispositivo.</span>
-          <button onClick={() => navigate('/metodologia')} className="hover:text-ink">
-            Metodología y privacidad
-          </button>
+          <span>Personalidad 360 · {store.user ? 'Sincronizado con tu cuenta' : 'Modo invitado: tus datos se guardan en este navegador'}</span>
+          <span className="flex gap-4">
+            <button onClick={() => navigate('/presentacion')} className="hover:text-ink">
+              Sobre el test
+            </button>
+            <button onClick={() => navigate('/metodologia')} className="hover:text-ink">
+              Metodología y privacidad
+            </button>
+          </span>
         </footer>
       )}
 
@@ -102,7 +136,7 @@ export function Layout({ children }: { children: ReactNode }) {
         className="no-print fixed inset-x-0 bottom-0 z-40 border-t border-line bg-canvas/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl sm:hidden"
         aria-label="Principal"
       >
-        <div className="grid grid-cols-4">
+        <div className="grid grid-cols-5">
           {NAV.map((n) => {
             const active = n.match(path)
             const Icon = n.icon

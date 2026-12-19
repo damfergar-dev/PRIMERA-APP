@@ -1,4 +1,4 @@
-import { ArrowRight, BarChart3, Clock, FileText, History, Lock, ListChecks, Play, RotateCcw, Sparkles, Target } from 'lucide-react'
+import { ArrowRight, BarChart3, Clock, FileText, Flame, History, Lock, ListChecks, LogIn, Play, RotateCcw, Sparkles, Target } from 'lucide-react'
 import { DIMENSIONS } from '../data/dimensions'
 import { DIMENSION_ORDER, ESTIMATED_MINUTES, QUESTIONS } from '../data/questions'
 import { Button, Card, Disclaimer } from '../components/ui'
@@ -9,7 +9,7 @@ import { useStore } from '../lib/store'
 import { formatDate } from '../lib/format'
 
 export default function HomePage() {
-  const { draft, discardDraft, history, settings } = useStore()
+  const { draft, discardDraft, history, settings, cloudEnabled, user } = useStore()
   const confirm = useConfirm()
   const answered = draft ? Object.keys(draft.answers).length : 0
   const last = history[history.length - 1]
@@ -34,7 +34,8 @@ export default function HomePage() {
       <section className="grid items-center gap-12 lg:grid-cols-[1.1fr_0.9fr]">
         <div className="anim-fade-up">
           <span className="inline-flex items-center gap-2 rounded-full border border-line bg-surface px-3 py-1 text-xs font-medium text-ink-2 shadow-card">
-            <Lock className="size-3.5 text-accent" aria-hidden /> Privado · sin registro · tus datos no salen de este dispositivo
+            <Lock className="size-3.5 text-accent" aria-hidden />{' '}
+            {cloudEnabled ? 'Gratis · privado · con cuenta o sin registro' : 'Privado · sin registro · tus datos no salen de este dispositivo'}
           </span>
           <h1 className="mt-5 text-[2.5rem] leading-[1.05] font-semibold tracking-[-0.03em] text-ink sm:text-6xl">
             {settings.name ? <>{settings.name}, conócete</> : 'Conócete'}
@@ -64,6 +65,11 @@ export default function HomePage() {
             {last && (
               <Button size="lg" variant="ghost" icon={<FileText className="size-4" />} onClick={() => navigate(`/resultados/${last.id}`)}>
                 Ver último informe
+              </Button>
+            )}
+            {cloudEnabled && !user && !last && (
+              <Button size="lg" variant="ghost" icon={<LogIn className="size-4" />} onClick={() => navigate('/cuenta')}>
+                Crear cuenta o entrar
               </Button>
             )}
           </div>
@@ -138,6 +144,7 @@ export default function HomePage() {
               { icon: Target, t: 'Fortalezas y áreas de mejora', d: 'Qué pueden aportarte, cómo aprovecharlas y ejercicios concretos para crecer.' },
               { icon: ListChecks, t: 'Plan de desarrollo de 4 semanas', d: 'Recomendaciones, objetivos y acciones semanales que puedes ir marcando.' },
               { icon: History, t: 'Historial y evolución', d: 'Repite el test cuando quieras, compara evaluaciones y observa tus cambios.' },
+              { icon: Flame, t: 'Seguimiento diario', d: 'Check-ins de ánimo y energía, un reto cada día, diario de reflexión, mini-tests e hitos.' },
               { icon: FileText, t: 'Informe PDF y exportación JSON', d: 'Descarga un informe profesional o una copia de tus datos.' },
             ].map(({ icon: Icon, t, d }) => (
               <li key={t} className="flex gap-4">
