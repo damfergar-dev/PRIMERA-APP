@@ -7,6 +7,7 @@ import { navigate } from '../lib/router'
 import { useStore } from '../lib/store'
 import { buildExport, parseImport } from '../lib/storage'
 import { useDownload } from '../components/useDownload'
+import { InstallCard } from '../components/InstallCard'
 import { fileDate } from '../lib/format'
 import type { ThemePreference } from '../lib/types'
 
@@ -170,6 +171,8 @@ export default function SettingsPage() {
           </p>
         )}
       </Card>
+
+      <InstallCard />
 
       <Card className="mt-4 p-6">
         <h2 className="text-base font-semibold text-ink">Apariencia</h2>
