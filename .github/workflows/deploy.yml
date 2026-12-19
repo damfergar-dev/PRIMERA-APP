@@ -1,4 +1,4 @@
-name: Publicar la web (GitHub Pages)
+name: Publicar la web
 
 on:
   push:
@@ -17,6 +17,8 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      HAS_FIREBASE_SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT != '' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -28,6 +30,15 @@ jobs:
       - name: Compilar
         # La configuración pública de Firebase está en .env.production
         run: npm run build
+      # Publicación en https://personalidad-360.web.app (Firebase Hosting).
+      # Solo se ejecuta si existe el secreto FIREBASE_SERVICE_ACCOUNT en el repositorio.
+      - name: Publicar en Firebase Hosting
+        if: env.HAS_FIREBASE_SA == 'true'
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          projectId: personalidad-360
+          channelId: live
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
