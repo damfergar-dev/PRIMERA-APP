@@ -39,9 +39,10 @@ jobs:
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           projectId: personalidad-360
           channelId: live
+      # La dirección de GitHub Pages redirige a la principal (personalidad-360.web.app).
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: dist
+          path: pages-redirect
 
   deploy:
     needs: build
